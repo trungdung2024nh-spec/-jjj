@@ -1,0 +1,884 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hành Trình Lịch Sử</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+  font-family:'Be Vietnam Pro',sans-serif;
+  background:#211615;
+  color:#f5e9d0;
+  overflow:hidden;
+}
+
+/* ==================================
+   TRANG 1 - MÀN HÌNH MỞ ĐẦU
+================================== */
+
+.intro{
+  position:fixed;
+  inset:0;
+  z-index:2000;
+
+  /* ĐỔI ẢNH NỀN TRANG 1 TẠI ĐÂY */
+  background:
+    linear-gradient(
+      rgba(20,10,8,.35),
+      rgba(20,10,8,.65)
+    ),
+    url("https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1600")
+    center center / cover no-repeat;
+
+  overflow:hidden;
+  transition:opacity 1.5s ease,
+             visibility 1.5s ease,
+             transform 1.5s ease;
+}
+
+/* Hiệu ứng ánh sáng */
+.intro::before{
+  content:"";
+  position:absolute;
+  width:350px;
+  height:350px;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(
+    circle,
+    rgba(201,166,107,.2),
+    transparent 70%
+  );
+  animation:lightMove 6s ease-in-out infinite alternate;
+}
+
+@keyframes lightMove{
+  from{transform:translate(-65%,-60%) scale(.8)}
+  to{transform:translate(-35%,-40%) scale(1.3)}
+}
+
+.intro.hide{
+  opacity:0;
+  visibility:hidden;
+  transform:scale(1.06);
+  pointer-events:none;
+}
+
+.intro.completed{
+  display:none!important;
+}
+
+.start-btn{
+  position:absolute;
+  right:20px;
+  bottom:85px;
+  z-index:2;
+  padding:15px 22px;
+  border:1px solid #d4b477;
+  border-radius:30px;
+  background:linear-gradient(135deg,#702b29,#a65b35);
+  color:white;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:1px;
+  cursor:pointer;
+  animation:buttonAppear 1.2s ease both,
+            buttonGlow 3s ease-in-out 1.2s infinite;
+}
+
+@keyframes buttonAppear{
+  from{opacity:0;transform:translateY(35px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+@keyframes buttonGlow{
+  0%,100%{box-shadow:0 0 12px #c9a66b33}
+  50%{box-shadow:0 0 25px #c9a66b88}
+}
+
+/* ==================================
+   CÁC TRANG
+================================== */
+
+.page{
+  position:fixed;
+  inset:0;
+  display:none;
+  opacity:0;
+  transition:opacity 2s ease;
+}
+
+.page.active{
+  display:block;
+  opacity:1;
+}
+
+#mapPage{background:#211615}
+
+#map{
+  position:absolute;
+  inset:0;
+  z-index:1;
+  background:#252525;
+}
+
+/* ==================================
+   CHỌN BẢN ĐỒ
+================================== */
+
+.map-layer-control{
+  position:absolute;
+  z-index:800;
+  top:15px;
+  right:12px;
+  display:flex;
+  gap:7px;
+}
+
+.map-layer-control button{
+  border:1px solid #c9a66b;
+  border-radius:20px;
+  padding:9px 12px;
+  color:#fff;
+  background:#392321;
+  font-size:11px;
+  cursor:pointer;
+  font-family:inherit;
+}
+
+.map-layer-control button.active{
+  background:#a65b35;
+}
+
+/* ==================================
+   ZOOM
+================================== */
+
+.zoom-control{
+  position:absolute;
+  top:15px;
+  left:12px;
+  z-index:800;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+
+.zoom-control button{
+  width:38px;
+  height:38px;
+  border:1px solid #c9a66b;
+  border-radius:9px;
+  color:white;
+  background:#392321;
+  font-size:22px;
+  cursor:pointer;
+}
+
+/* ==================================
+   BẢNG NỘI DUNG
+================================== */
+
+.info-panel{
+  position:absolute;
+  z-index:600;
+  left:50%;
+  bottom:137px;
+  transform:translateX(-50%);
+  width:calc(100% - 24px);
+  max-width:480px;
+  max-height:42vh;
+  overflow-y:auto;
+  padding:13px;
+  border:1px solid #c9a66b;
+  border-radius:15px;
+  background:rgba(39,25,23,.96);
+  box-shadow:0 8px 30px #0008;
+  display:none;
+  animation:panelAppear 2s ease;
+}
+
+@keyframes panelAppear{
+  from{opacity:0;transform:translate(-50%,18px)}
+  to{opacity:1;transform:translate(-50%,0)}
+}
+
+.info-panel img{
+  width:100%;
+  height:125px;
+  object-fit:cover;
+  border-radius:10px;
+  margin-bottom:8px;
+}
+
+.info-panel h2{
+  color:#e2bd7c;
+  font-size:19px;
+  margin-bottom:6px;
+}
+
+.info-panel p{
+  font-size:12px;
+  line-height:1.65;
+  color:#eee0c7;
+  margin-bottom:7px;
+}
+
+.info-panel .history{
+  border-left:3px solid #c9a66b;
+  padding-left:10px;
+}
+
+/* ==================================
+   NÚT ĐIỀU KHIỂN
+================================== */
+
+.action-bar{
+  position:fixed;
+  z-index:700;
+  left:0;
+  right:0;
+  bottom:72px;
+  display:none;
+  justify-content:space-between;
+  padding:0 14px;
+  pointer-events:none;
+}
+
+.action-bar button{
+  pointer-events:auto;
+  border:1px solid #d4b477;
+  border-radius:25px;
+  padding:11px 16px;
+  background:#702b29;
+  color:white;
+  font-weight:600;
+  font-size:12px;
+  cursor:pointer;
+  font-family:inherit;
+}
+
+/* ==================================
+   THANH ĐIỀU HƯỚNG
+================================== */
+
+.bottom-nav{
+  position:fixed;
+  z-index:900;
+  bottom:0;
+  left:0;
+  right:0;
+  height:62px;
+  display:flex;
+  justify-content:space-around;
+  align-items:center;
+  background:#291b19;
+  border-top:1px solid #a9824e;
+}
+
+.bottom-nav button{
+  flex:1;
+  height:100%;
+  border:0;
+  background:transparent;
+  color:#b9a58b;
+  font-size:11px;
+  font-family:inherit;
+  cursor:pointer;
+}
+
+.bottom-nav button.active{
+  color:#e5bd79;
+  font-weight:800;
+}
+
+/* ==================================
+   TRANG TƯ LIỆU VÀ VIDEO
+================================== */
+
+.other-page{
+  position:fixed;
+  inset:0;
+  padding:35px 20px 80px;
+  overflow:auto;
+  background:#211615;
+}
+
+.other-page h1{
+  color:#e2bd7c;
+  font-size:23px;
+  margin-bottom:10px;
+}
+
+/* ==================================
+   MÁY TÍNH
+================================== */
+
+@media(min-width:768px){
+
+  .start-btn{
+    right:40px;
+    bottom:40px;
+  }
+
+  .info-panel{
+    left:auto;
+    right:25px;
+    bottom:105px;
+    transform:none;
+    width:400px;
+    max-height:45vh;
+  }
+
+  .info-panel img{height:180px}
+
+  @keyframes panelAppear{
+    from{opacity:0;transform:translateY(18px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+
+  .action-bar{
+    bottom:78px;
+    padding:0 30px;
+  }
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- ==================================
+     TRANG 1 - MÀN HÌNH ĐẦU
+================================== -->
+
+<div class="intro" id="intro">
+
+  <button class="start-btn" id="startBtn" type="button">
+    BẮT ĐẦU HÀNH TRÌNH →
+  </button>
+
+</div>
+
+<!-- ==================================
+     TRANG BẢN ĐỒ
+================================== -->
+
+<div class="page active" id="mapPage">
+
+  <div id="map"></div>
+
+  <div class="map-layer-control" id="layerControl">
+    <button id="streetBtn" type="button">
+      🗺 Đường phố
+    </button>
+
+    <button id="satelliteBtn" class="active" type="button">
+      🛰 Vệ tinh
+    </button>
+  </div>
+
+  <div class="zoom-control">
+    <button type="button" id="zoomIn">+</button>
+    <button type="button" id="zoomOut">−</button>
+  </div>
+
+  <div class="info-panel" id="infoPanel">
+
+    <img id="placeImage" src="" alt="Hình ảnh địa điểm">
+
+    <h2 id="placeName"></h2>
+
+    <p id="placeDesc"></p>
+
+    <p class="history" id="placeHistory"></p>
+
+  </div>
+
+  <div class="action-bar" id="actionBar">
+
+    <button type="button" id="previousBtn">
+      ← Quay về
+    </button>
+
+    <button type="button" id="nextBtn">
+      Tiếp theo →
+    </button>
+
+  </div>
+
+</div>
+
+<!-- ==================================
+     TRANG TƯ LIỆU
+================================== -->
+
+<div class="page" id="documentPage">
+
+  <div class="other-page">
+    <h1>📚 TƯ LIỆU</h1>
+  </div>
+
+</div>
+
+<!-- ==================================
+     TRANG VIDEO
+================================== -->
+
+<div class="page" id="videoPage">
+
+  <div class="other-page">
+    <h1>🎬 VIDEO</h1>
+  </div>
+
+</div>
+
+<!-- ==================================
+     THANH ĐIỀU HƯỚNG
+================================== -->
+
+<div class="bottom-nav">
+
+  <button class="active" id="navMap" type="button">
+    🗺 Bản đồ
+  </button>
+
+  <button id="navDocument" type="button">
+    📚 Tư liệu
+  </button>
+
+  <button id="navVideo" type="button">
+    🎬 Video
+  </button>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+/* ==================================
+   KHỞI TẠO BẢN ĐỒ
+================================== */
+
+const map=L.map('map',{
+  zoomControl:false,
+  attributionControl:false,
+  minZoom:4,
+  maxZoom:18
+}).setView([16.5,106],5);
+
+const satellite=L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {
+    maxZoom:19,
+    attribution:'Tiles © Esri'
+  }
+);
+
+const street=L.tileLayer(
+  'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {
+    maxZoom:19,
+    attribution:'© OpenStreetMap'
+  }
+);
+
+/* Mặc định tải vệ tinh */
+
+let currentLayer='satellite';
+satellite.addTo(map);
+
+/* ==================================
+   DỮ LIỆU ĐỊA ĐIỂM
+================================== */
+
+const places=[
+
+{
+ name:'Hà Nội',
+ lat:21.0278,
+ lng:105.8342,
+ zoom:13,
+ image:'https://images.unsplash.com/photo-1509030450996-dd1a26dda07a?w=900',
+ desc:'Hà Nội là thủ đô của Việt Nam, nơi lưu giữ nhiều giá trị văn hóa, kiến trúc và lịch sử lâu đời.',
+ history:'Ngày 2/9/1945, tại Quảng trường Ba Đình, Chủ tịch Hồ Chí Minh đọc bản Tuyên ngôn Độc lập, khai sinh nước Việt Nam Dân chủ Cộng hòa.'
+},
+
+{
+ name:'Khánh Hòa',
+ lat:12.2388,
+ lng:109.1967,
+ zoom:13,
+ image:'https://images.unsplash.com/photo-1573270689103-d7a4e42b609a?w=900',
+ desc:'Khánh Hòa là vùng đất ven biển Nam Trung Bộ, nổi bật với thành phố Nha Trang và những giá trị văn hóa đặc sắc.',
+ history:'Khánh Hòa gắn liền với quá trình phát triển văn hóa Chăm Pa, văn hóa biển và lịch sử hình thành, phát triển của khu vực Nam Trung Bộ.'
+},
+
+{
+ name:'Đồng Tháp',
+ lat:10.4938,
+ lng:105.6882,
+ zoom:12,
+ image:'https://images.unsplash.com/photo-1519451241324-20b4ea2c4220?w=900',
+ desc:'Đồng Tháp thuộc vùng Đồng bằng sông Cửu Long, nổi tiếng với cảnh quan sông nước và những nét văn hóa đặc trưng miền Tây.',
+ history:'Đồng Tháp là vùng đất gắn với quá trình khai phá phương Nam, truyền thống đấu tranh cách mạng và những di tích lịch sử như Gò Tháp.'
+},
+
+{
+ name:'Huế',
+ lat:16.4637,
+ lng:107.5909,
+ zoom:13,
+ image:'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=900',
+ desc:'Huế là vùng đất cố đô nổi tiếng với hệ thống di tích lịch sử, kiến trúc cung đình và những giá trị văn hóa truyền thống đặc sắc.',
+ history:'Huế từng là kinh đô của triều Nguyễn từ năm 1802 đến năm 1945. Quần thể di tích Cố đô Huế được UNESCO công nhận là Di sản Văn hóa Thế giới.'
+},
+
+{
+ name:'TP. Hồ Chí Minh',
+ lat:10.8231,
+ lng:106.6297,
+ zoom:13,
+ image:'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=900',
+ desc:'Thành phố Hồ Chí Minh là trung tâm kinh tế, văn hóa lớn của Việt Nam, đồng thời là địa danh gắn với nhiều sự kiện quan trọng trong lịch sử dân tộc.',
+ history:'Ngày 30/4/1975, Chiến dịch Hồ Chí Minh toàn thắng, miền Nam được giải phóng, đất nước tiến tới thống nhất.'
+}
+
+];
+
+/* ==================================
+   BIẾN TRẠNG THÁI
+================================== */
+
+let current=-1;
+let timer=null;
+let currentPage='map';
+let journeyFinished=false;
+let journeyStarted=false;
+let introCompleted=false;
+
+/* ==================================
+   CHUYỂN LỚP BẢN ĐỒ
+================================== */
+
+function applyLayer(type){
+
+  if(type==='street'){
+
+    if(map.hasLayer(satellite)){
+      map.removeLayer(satellite);
+    }
+
+    if(!map.hasLayer(street)){
+      street.addTo(map);
+    }
+
+  }else{
+
+    if(map.hasLayer(street)){
+      map.removeLayer(street);
+    }
+
+    if(!map.hasLayer(satellite)){
+      satellite.addTo(map);
+    }
+
+  }
+
+  currentLayer=type;
+
+  document.getElementById('streetBtn')
+    .classList.toggle('active',type==='street');
+
+  document.getElementById('satelliteBtn')
+    .classList.toggle('active',type==='satellite');
+
+}
+
+function changeLayer(type){
+
+  if(!map)return;
+
+  const center=map.getCenter();
+  const zoom=map.getZoom();
+
+  applyLayer(type);
+
+  map.setView(center,zoom,{animate:false});
+  map.invalidateSize({animate:false});
+
+}
+
+/* Ngăn sự kiện nút bản đồ lan sang bản đồ Leaflet */
+
+const layerControl=document.getElementById('layerControl');
+
+L.DomEvent.disableClickPropagation(layerControl);
+L.DomEvent.disableScrollPropagation(layerControl);
+
+document.getElementById('streetBtn').addEventListener('click',function(e){
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  changeLayer('street');
+
+});
+
+document.getElementById('satelliteBtn').addEventListener('click',function(e){
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  changeLayer('satellite');
+
+});
+
+/* ZOOM */
+
+document.getElementById('zoomIn').onclick=()=>map.zoomIn();
+document.getElementById('zoomOut').onclick=()=>map.zoomOut();
+
+/* ==================================
+   TẠO MARKER
+================================== */
+
+places.forEach((place,index)=>{
+
+  const marker=L.marker([place.lat,place.lng]).addTo(map);
+
+  marker.bindTooltip(place.name);
+
+  marker.on('click',()=>{
+
+    if(currentPage==='map' && journeyStarted){
+      showPlace(index);
+    }
+
+  });
+
+});
+
+/* ==================================
+   HIỂN THỊ ĐỊA ĐIỂM
+================================== */
+
+function showPlace(index){
+
+  if(index<0||index>=places.length)return;
+
+  clearTimeout(timer);
+
+  current=index;
+
+  const place=places[index];
+
+  document.getElementById('placeImage').src=place.image;
+  document.getElementById('placeName').textContent=place.name;
+  document.getElementById('placeDesc').textContent=place.desc;
+  document.getElementById('placeHistory').textContent=place.history;
+
+  const panel=document.getElementById('infoPanel');
+
+  panel.style.display='block';
+  panel.style.animation='none';
+
+  void panel.offsetHeight;
+
+  panel.style.animation='panelAppear 2s ease';
+
+  document.getElementById('actionBar').style.display='flex';
+
+  map.flyTo(
+    [place.lat,place.lng],
+    place.zoom,
+    {
+      duration:2.5,
+      easeLinearity:0.25
+    }
+  );
+
+  if(journeyFinished)return;
+
+  if(journeyStarted){
+
+    timer=setTimeout(()=>{
+
+      if(current<places.length-1){
+        showPlace(current+1);
+      }else{
+        finishJourney();
+      }
+
+    },15000);
+
+  }
+
+}
+
+/* ==================================
+   BẮT ĐẦU HÀNH TRÌNH
+================================== */
+
+function startJourney(){
+
+  if(introCompleted)return;
+
+  introCompleted=true;
+  journeyStarted=true;
+
+  const intro=document.getElementById('intro');
+
+  intro.classList.add('hide');
+
+  setTimeout(()=>{
+
+    intro.classList.add('completed');
+    intro.remove();
+
+    map.invalidateSize({animate:false});
+
+    showPlace(0);
+
+  },1500);
+
+}
+
+document.getElementById('startBtn')
+  .addEventListener('click',startJourney);
+
+/* ==================================
+   TIẾP THEO / QUAY VỀ
+================================== */
+
+function nextPlace(){
+
+  if(current<0)return;
+
+  clearTimeout(timer);
+
+  if(current>=places.length-1){
+    finishJourney();
+  }else{
+    showPlace(current+1);
+  }
+
+}
+
+function previousPlace(){
+
+  if(current<=0)return;
+
+  clearTimeout(timer);
+
+  showPlace(current-1);
+
+}
+
+document.getElementById('nextBtn').onclick=nextPlace;
+document.getElementById('previousBtn').onclick=previousPlace;
+
+/* ==================================
+   KẾT THÚC HÀNH TRÌNH
+================================== */
+
+function finishJourney(){
+
+  clearTimeout(timer);
+
+  journeyFinished=true;
+
+  document.getElementById('infoPanel').style.display='none';
+  document.getElementById('actionBar').style.display='none';
+
+  current=-1;
+
+  map.flyTo(
+    [16.5,106],
+    5,
+    {
+      duration:2.5,
+      easeLinearity:0.25
+    }
+  );
+
+}
+
+/* ==================================
+   CHUYỂN TRANG
+================================== */
+
+function switchPage(page){
+
+  clearTimeout(timer);
+
+  currentPage=page;
+
+  document.getElementById('mapPage').classList.remove('active');
+  document.getElementById('documentPage').classList.remove('active');
+  document.getElementById('videoPage').classList.remove('active');
+
+  document.getElementById('navMap').classList.remove('active');
+  document.getElementById('navDocument').classList.remove('active');
+  document.getElementById('navVideo').classList.remove('active');
+
+  if(page==='map'){
+
+    document.getElementById('mapPage').classList.add('active');
+    document.getElementById('navMap').classList.add('active');
+
+    requestAnimationFrame(()=>{
+
+      map.invalidateSize({animate:false});
+
+      if(current>=0){
+
+        const place=places[current];
+
+        map.setView(
+          [place.lat,place.lng],
+          place.zoom,
+          {animate:false}
+        );
+
+      }
+
+    });
+
+  }
+
+  if(page==='document'){
+
+    document.getElementById('documentPage').classList.add('active');
+    document.getElementById('navDocument').classList.add('active');
+
+  }
+
+  if(page==='video'){
+
+    document.getElementById('videoPage').classList.add('active');
+    document.getElementById('navVideo').classList.add('active');
+
+  }
+
+}
+
+document.getElementById('navMap').onclick=()=>switchPage('map');
+document.getElementById('navDocument').onclick=()=>switchPage('document');
+document.getElementById('navVideo').onclick=()=>switchPage('video');
+
+</script>
+
+</body>
+</html>
